@@ -6,8 +6,22 @@ window.DASHBOARD_CONFIG = {
   // https://docs.google.com/spreadsheets/d/<THIS PART>/edit
   SHEET_ID: "1vztZA0Ey6N02cRIdgc0c4LPh_mDgJKNbm8_qVJWh9XQ",
 
-  // Optional: the tab to read. Leave "" to use the first tab.
+  // Optional: a free Google API key with the Google Sheets API turned on.
+  // With it, every tab in your sheet shows up as a list you can switch
+  // between, and new tabs appear on their own. See README.md for how to get one.
+  GOOGLE_API_KEY: "",
+
+  // Without a Google API key: type your tab names here, exactly as they appear
+  // at the bottom of the sheet, to switch between them, e.g.
+  // TABS: ["Harrison Ford", "Tom Hanks", "Christmas Movies"],
+  // Leave it empty to show just the first tab.
+  TABS: [],
+
+  // Optional: show only this one tab (ignored when there are several lists).
   SHEET_NAME: "",
+
+  // Heading to use when a tab's name isn't known (only the first tab is read).
+  TITLE: "Harrison Ford",
 
   // Optional: a "Publish to web" CSV link (File > Share > Publish to web > CSV).
   // If set, it is used instead of SHEET_ID. Use this if the dashboard says it
