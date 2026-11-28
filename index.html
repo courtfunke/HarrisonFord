@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harrison Ford Watchlist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<style>
+  :root {
+    --bg: #f6f3ee;
+    --surface: #ffffff;
+    --surface-2: #efebe4;
+    --text: #1d1b18;
+    --muted: #6b655c;
+    --line: #e2ddd4;
+    --accent: #b5532a;
+    --accent-soft: #f6e2d7;
+    --ok: #2f7a4a;
+    --ok-soft: #dcefe2;
+    --warn: #8a6a12;
+    --chip: #f1ede6;
+    --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14120f;
+      --surface: #1d1a16;
+      --surface-2: #26221d;
+      --text: #f1ece4;
+      --muted: #a39b8f;
+      --line: #322d26;
+      --accent: #e0814f;
+      --accent-soft: #3a2519;
+      --ok: #6cc28b;
+      --ok-soft: #1e3326;
+      --warn: #d8b24a;
+      --chip: #2a251f;
+      --shadow: none;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14120f; --surface: #1d1a16; --surface-2: #26221d; --text: #f1ece4; --muted: #a39b8f;
+    --line: #322d26; --accent: #e0814f; --accent-soft: #3a2519; --ok: #6cc28b; --ok-soft: #1e3326;
+    --warn: #d8b24a; --chip: #2a251f; --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 32px 16px 64px; }
+  header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+  h1 { font: 400 clamp(32px, 6vw, 48px)/1.05 "DM Serif Display", Georgia, serif; margin: 0; letter-spacing: -.01em; }
+  h1 em { color: var(--accent); font-style: normal; }
+  .sub { color: var(--muted); margin: 6px 0 0; }
+  .btn {
+    font: inherit; font-weight: 500; font-size: 14px; color: var(--text); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--muted); }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); }
+  .stat .n { font: 400 32px/1.1 "DM Serif Display", Georgia, serif; }
+  .stat .l { color: var(--muted); font-size: 13px; }
+  .bar { height: 6px; border-radius: 3px; background: var(--surface-2); margin-top: 10px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--ok); width: 0; transition: width .4s; }
+  @media (max-width: 720px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .search { flex: 1 1 220px; min-width: 0; font: inherit; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+  select { font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); max-width: 100%; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+  .seg button { font: inherit; font-size: 14px; border: 0; background: none; color: var(--muted); padding: 8px 12px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+  label.check { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; color: var(--muted); cursor: pointer; }
+
+  .status { font-size: 13px; color: var(--muted); margin: 0 0 12px; min-height: 20px; }
+  .status.error { color: var(--accent); }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow); }
+  .panel h2 { font-size: 15px; margin: 0 0 8px; }
+  .panel p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+  .panel input { font: inherit; width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); margin-bottom: 10px; }
+  .row-inline { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row-inline input { flex: 1 1 200px; margin: 0; }
+  a { color: var(--accent); }
+
+  .list { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
+  .item { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 4px 16px; padding: 14px 16px; border-top: 1px solid var(--line); align-items: start; }
+  .item:first-child { border-top: 0; }
+  .year { font: 500 13px/1.9 "IBM Plex Mono", monospace; color: var(--muted); }
+  .title { font-weight: 600; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .pill { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .pill.seen { background: var(--ok-soft); color: var(--ok); }
+  .pill.todo { background: var(--accent-soft); color: var(--accent); }
+  .where { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; background: var(--chip); color: var(--text); padding: 3px 9px 3px 3px; border-radius: 6px; text-decoration: none; }
+  .chip.plain { padding-left: 9px; }
+  .chip img { width: 20px; height: 20px; border-radius: 4px; }
+  a.chip:hover { outline: 1px solid var(--muted); }
+  .none { font-size: 13px; color: var(--muted); }
+  .src { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-left: 2px; }
+  .empty { padding: 32px 16px; text-align: center; color: var(--muted); }
+  @media (max-width: 560px) {
+    .item { grid-template-columns: 44px minmax(0, 1fr); }
+    .item .pill { grid-column: 2; justify-self: start; }
+    .where { grid-column: 2; }
+  }
+  footer { margin-top: 24px; font-size: 12px; color: var(--muted); }
+  footer img { height: 10px; vertical-align: middle; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Harrison Ford <em>Watchlist</em></h1>
+      <p class="sub" id="sub">Loading your sheet…</p>
+    </div>
+    <div class="actions">
+      <button class="btn" id="refreshBtn" type="button">Refresh</button>
+      <button class="btn" id="copyBtn" type="button" disabled title="Copies one line per sheet row, ready to paste into the Streaming column">Copy Streaming column</button>
+      <button class="btn" id="settingsBtn" type="button">Settings</button>
+    </div>
+  </header>
+
+  <section class="panel" id="settings" hidden>
+    <h2>Streaming lookup</h2>
+    <p>Paste a free <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">TMDB API key</a> to see where each title is streaming right now. It's saved in this browser only.</p>
+    <div class="row-inline">
+      <input id="keyInput" type="password" placeholder="TMDB API key or Read Access Token" autocomplete="off">
+      <input id="regionInput" type="text" placeholder="Country (US)" maxlength="2" style="flex:0 0 120px">
+      <button class="btn primary" id="saveKey" type="button">Save</button>
+      <button class="btn" id="clearCache" type="button">Clear cached lookups</button>
+    </div>
+  </section>
+
+  <section class="panel" id="copyPanel" hidden>
+    <h2>Paste into your sheet</h2>
+    <p id="copyHelp"></p>
+  </section>
+
+  <div class="stats">
+    <div class="stat"><div class="n" id="sTotal">–</div><div class="l" id="sTotalL">Movies</div></div>
+    <div class="stat"><div class="n" id="sSeen">–</div><div class="l">Watched</div><div class="bar"><span id="sBar"></span></div></div>
+    <div class="stat"><div class="n" id="sLeft">–</div><div class="l">Left to watch</div></div>
+    <div class="stat"><div class="n" id="sStream">–</div><div class="l">Left to watch &amp; streaming</div></div>
+  </div>
+
+  <div class="controls">
+    <input class="search" id="q" type="search" placeholder="Search titles or roles">
+    <div class="seg" role="group" aria-label="Watched filter">
+      <button type="button" data-w="all" aria-pressed="false">All</button>
+      <button type="button" data-w="todo" aria-pressed="true">To watch</button>
+      <button type="button" data-w="seen" aria-pressed="false">Watched</button>
+    </div>
+    <select id="kind" aria-label="Which credits">
+      <option value="movies">Movies only</option>
+      <option value="all">All credits</option>
+    </select>
+    <select id="service" aria-label="Streaming service"><option value="">Any service</option></select>
+    <label class="check"><input type="checkbox" id="streamOnly"> Streaming only</label>
+  </div>
+
+  <p class="status" id="status"></p>
+  <div class="list" id="list"></div>
+
+  <footer>
+    Watched status and the Streaming column come from your Google Sheet. Live streaming data from
+    <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> and
+    <a href="https://www.justwatch.com" target="_blank" rel="noopener">JustWatch</a>; this product uses the TMDB API but is not endorsed or certified by TMDB.
+  </footer>
+</div>
+
+<script>
+(() => {
+  const CFG = Object.assign({ SHEET_ID: "", SHEET_NAME: "", SHEET_CSV_URL: "", TMDB_KEY: "", REGION: "US" }, window.DASHBOARD_CONFIG || {});
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+    del(k) { try { localStorage.removeItem(k); } catch {} },
+    keys() { try { return Object.keys(localStorage); } catch { return []; } },
+  };
+  const state = {
+    rows: [],
+    live: new Map(),       // row.i -> {status, providers:[{name,logo}], link}
+    watched: "todo",
+    kind: store.get("ford:kind") || "movies",
+    service: "",
+    streamOnly: false,
+    q: "",
+  };
+  const tmdbKey = () => store.get("ford:tmdbKey") || CFG.TMDB_KEY || "";
+  const region = () => (store.get("ford:region") || CFG.REGION || "US").toUpperCase();
+
+  // ---------- Sheet loading ----------
+  function sheetUrls() {
+    if (CFG.SHEET_CSV_URL) return [CFG.SHEET_CSV_URL];
+    const id = encodeURIComponent(CFG.SHEET_ID);
+    const sheet = CFG.SHEET_NAME ? "&sheet=" + encodeURIComponent(CFG.SHEET_NAME) : "";
+    const gviz = `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=1${sheet}`;
+    const exp = `https://docs.google.com/spreadsheets/d/${id}/export?format=csv`;
+    // The export link keeps mixed text/number columns intact, so try it first
+    // unless a specific tab was named.
+    return CFG.SHEET_NAME ? [gviz, exp] : [exp, gviz];
+  }
+
+  async function fetchSheet() {
+    let lastErr;
+    for (const url of sheetUrls()) {
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const text = await res.text();
+        if (/^\s*<(!doctype|html)/i.test(text)) throw new Error("got a sign-in page instead of data");
+        return text;
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error("no sheet configured");
+  }
+
+  function parseCSV(text) {
+    const out = []; let row = []; let f = ""; let q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+        else f += c;
+      } else if (c === '"') q = true;
+      else if (c === ",") { row.push(f); f = ""; }
+      else if (c === "\n" || c === "\r") {
+        if (c === "\r" && text[i + 1] === "\n") i++;
+        row.push(f); out.push(row); row = []; f = "";
+      } else f += c;
+    }
+    if (f !== "" || row.length) { row.push(f); out.push(row); }
+    return out;
+  }
+
+  function toRows(table) {
+    const headerIdx = table.findIndex((r) => r.some((c) => /title/i.test(c)));
+    if (headerIdx < 0) throw new Error("couldn't find a Title column in the sheet");
+    const h = table[headerIdx].map((c) => c.trim().toLowerCase());
+    const find = (re, not) => h.findIndex((c) => re.test(c) && !(not && not.test(c)));
+    const col = {
+      title: find(/title/),
+      year: find(/year/),
+      type: find(/^(type|kind|format|medium)/),
+      role: find(/role|character/),
+      streaming: find(/stream|service|where/),
+      watched: find(/watch|seen/, /stream|where/),
+    };
+    if (col.watched < 0) throw new Error("couldn't find a Watched column in the sheet");
+    const yes = /^(true|yes|y|x|✓|✔|1|watched|seen)$/i;
+    const rows = [];
+    for (let r = headerIdx + 1; r < table.length; r++) {
+      const cells = table[r];
+      const get = (k) => (col[k] >= 0 ? (cells[col[k]] || "").trim() : "");
+      const title = get("title");
+      if (!title) continue;
+      rows.push({
+        i: r + 1, // 1-based sheet row
+        title,
+        year: get("year").replace(/\.0$/, ""),
+        type: get("type"),
+        role: get("role"),
+        watched: yes.test(get("watched")),
+        sheetServices: get("streaming").split(/\s*[,;|\n]\s*/).filter(Boolean),
+      });
+    }
+    return { rows, hasStreamingCol: col.streaming >= 0, firstDataRow: headerIdx + 2 };
+  }
+
+  const isMovie = (r) => !r.type || /film|movie/i.test(r.type);
+  const isLookupable = (r) => !/audiobook|music video|video game|podcast/i.test(r.type);
+  const isTV = (r) => /series|show|tv(?!\s*movie)/i.test(r.type) && !/movie/i.test(r.type);
+
+  // ---------- TMDB live lookup ----------
+  const TTL = 24 * 3600 * 1000;
+  async function tmdb(path, params = {}) {
+    const key = tmdbKey();
+    const u = new URL("https://api.themoviedb.org/3" + path);
+    const headers = {};
+    if (key.startsWith("eyJ")) headers.Authorization = "Bearer " + key;
+    else u.searchParams.set("api_key", key);
+    for (const [k, v] of Object.entries(params)) if (v !== "" && v != null) u.searchParams.set(k, v);
+    const res = await fetch(u, { headers });
+    if (res.status === 401) throw Object.assign(new Error("TMDB rejected the API key"), { auth: true });
+    if (!res.ok) throw new Error("TMDB HTTP " + res.status);
+    return res.json();
+  }
+
+  async function lookup(row) {
+    const tv = isTV(row);
+    const ck = `ford:tmdb:v1:${region()}:${tv ? "tv" : "movie"}:${row.title}:${row.year}`;
+    const cached = store.get(ck);
+    if (cached) {
+      try { const c = JSON.parse(cached); if (Date.now() - c.t < TTL) return c.d; } catch {}
+    }
+    const kind = tv ? "tv" : "movie";
+    const yearKey = tv ? "first_air_date_year" : "primary_release_year";
+    let s = await tmdb(`/search/${kind}`, { query: row.title, [yearKey]: row.year });
+    if (!s.results || !s.results.length) s = await tmdb(`/search/${kind}`, { query: row.title });
+    const hit = s.results && s.results[0];
+    let d = { providers: [], link: "" };
+    if (hit) {
+      const p = await tmdb(`/${kind}/${hit.id}/watch/providers`);
+      const reg = (p.results || {})[region()] || {};
+      const seen = new Set();
+      for (const group of ["flatrate", "free", "ads"]) {
+        for (const x of reg[group] || []) {
+          if (seen.has(x.provider_name)) continue;
+          seen.add(x.provider_name);
+          d.providers.push({ name: x.provider_name, logo: x.logo_path ? "https://image.tmdb.org/t/p/w92" + x.logo_path : "" });
+        }
+      }
+      d.link = reg.link || "";
+    }
+    store.set(ck, JSON.stringify({ t: Date.now(), d }));
+    return d;
+  }
+
+  let lookupRun = 0;
+  async function runLookups() {
+    const run = ++lookupRun;
+    state.live.clear();
+    if (!tmdbKey()) { render(); return; }
+    const queue = state.rows.filter(isLookupable);
+    let done = 0, failed = 0, authFail = false;
+    for (const r of queue) state.live.set(r.i, { status: "loading", providers: [] });
+    render();
+    const worker = async () => {
+      while (queue.length && run === lookupRun && !authFail) {
+        const r = queue.shift();
+        try {
+          const d = await lookup(r);
+          state.live.set(r.i, { status: "ok", ...d });
+        } catch (e) {
+          failed++;
+          if (e.auth) authFail = true;
+          state.live.set(r.i, { status: "error", providers: [] });
+        }
+        done++;
+        if (done % 6 === 0) render();
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    if (run !== lookupRun) return;
+    if (authFail) setStatus("TMDB didn't accept your API key. Check it in Settings.", true);
+    else if (failed) setStatus(`Looked up streaming for ${done - failed} titles; ${failed} lookups failed. Refresh to retry.`);
+    else setStatus("");
+    render();
+  }
+
+  // ---------- Rendering ----------
+  function servicesFor(r) {
+    if (r.sheetServices.length) return { src: "sheet", list: r.sheetServices.map((name) => ({ name })), link: "" };
+    const l = state.live.get(r.i);
+    if (l && l.status === "ok") return { src: "live", list: l.providers, link: l.link };
+    return { src: l ? l.status : "none", list: [], link: "" };
+  }
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function render() {
+    const base = state.rows.filter((r) => state.kind === "all" || isMovie(r));
+    const seen = base.filter((r) => r.watched).length;
+    const left = base.length - seen;
+    const leftStreaming = base.filter((r) => !r.watched && servicesFor(r).list.length).length;
+    $("sTotal").textContent = base.length;
+    $("sTotalL").textContent = state.kind === "all" ? "Credits" : "Movies";
+    $("sSeen").textContent = seen;
+    $("sLeft").textContent = left;
+    $("sStream").textContent = (tmdbKey() || state.rows.some((r) => r.sheetServices.length)) ? leftStreaming : "–";
+    $("sBar").style.width = base.length ? (100 * seen / base.length).toFixed(1) + "%" : "0";
+
+    // service dropdown
+    const names = new Set();
+    for (const r of base) for (const s of servicesFor(r).list) names.add(s.name);
+    const sel = $("service");
+    const cur = state.service;
+    const opts = ['<option value="">Any service</option>', ...[...names].sort((a, b) => a.localeCompare(b)).map((n) => `<option${n === cur ? " selected" : ""}>${esc(n)}</option>`)];
+    if (sel.dataset.sig !== opts.join("")) { sel.innerHTML = opts.join(""); sel.dataset.sig = opts.join(""); }
+
+    const q = state.q.toLowerCase();
+    const shown = base.filter((r) => {
+      if (state.watched === "seen" && !r.watched) return false;
+      if (state.watched === "todo" && r.watched) return false;
+      if (q && !(r.title.toLowerCase().includes(q) || r.role.toLowerCase().includes(q))) return false;
+      const sv = servicesFor(r).list;
+      if (state.streamOnly && !sv.length) return false;
+      if (state.service && !sv.some((s) => s.name === state.service)) return false;
+      return true;
+    });
+
+    $("list").innerHTML = shown.length ? shown.map((r) => {
+      const s = servicesFor(r);
+      let where;
+      if (s.list.length) {
+        where = s.list.map((p) => {
+          const inner = (p.logo ? `<img src="${esc(p.logo)}" alt="" loading="lazy">` : "") + esc(p.name);
+          const cls = "chip" + (p.logo ? "" : " plain");
+          return s.link ? `<a class="${cls}" href="${esc(s.link)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="${cls}">${inner}</span>`;
+        }).join("") + (s.src === "sheet" ? '<span class="src">from sheet</span>' : "");
+      } else if (s.src === "loading") where = '<span class="none">Checking streaming…</span>';
+      else if (s.src === "error") where = '<span class="none">Couldn\'t check streaming</span>';
+      else if (s.src === "ok" || s.src === "live") where = `<span class="none">Not streaming in ${esc(region())} right now${s.link ? ` · <a href="${esc(s.link)}" target="_blank" rel="noopener">rent or buy</a>` : ""}</span>`;
+      else if (!isLookupable(r)) where = "";
+      else where = tmdbKey() ? "" : '<span class="none">No services listed</span>';
+      const meta = [r.type, r.role].filter(Boolean).map(esc).join(" · ");
+      return `<div class="item">
+        <div class="year">${esc(r.year)}</div>
+        <div><div class="title">${esc(r.title)}</div>${meta ? `<div class="meta">${meta}</div>` : ""}</div>
+        <span class="pill ${r.watched ? "seen" : "todo"}">${r.watched ? "Watched" : "Not watched"}</span>
+        ${where ? `<div class="where">${where}</div>` : ""}
+      </div>`;
+    }).join("") : '<div class="empty">Nothing matches these filters.</div>';
+
+    $("copyBtn").disabled = !state.rows.length;
+  }
+
+  function setStatus(msg, isError) {
+    const el = $("status");
+    el.textContent = msg;
+    el.classList.toggle("error", !!isError);
+  }
+
+  // ---------- Copy column ----------
+  let meta = { hasStreamingCol: false, firstDataRow: 2 };
+  async function copyColumn() {
+    // One line per sheet row (blank rows included) so the paste lines up.
+    const byRow = new Map(state.rows.map((r) => [r.i, servicesFor(r).list.map((p) => p.name).join(", ")]));
+    const last = state.rows.length ? state.rows[state.rows.length - 1].i : meta.firstDataRow - 1;
+    const lines = [];
+    for (let i = meta.firstDataRow; i <= last; i++) lines.push(byRow.get(i) || "");
+    const text = lines.join("\n");
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand("copy"); } catch {}
+      ta.remove();
+    }
+    const panel = $("copyPanel");
+    panel.hidden = false;
+    const pending = [...state.live.values()].some((l) => l.status === "loading");
+    $("copyHelp").textContent = ok
+      ? `Copied ${lines.length} lines, one per row of your sheet. Click the Streaming cell in row ${meta.firstDataRow} and paste. Rows without streaming are left blank.`
+        + (pending ? " Some lookups were still running; wait for them to finish and copy again for complete results." : "")
+        + (tmdbKey() ? "" : " Add a TMDB key in Settings first to fill in live results.")
+      : "Your browser blocked copying. Try again, or use a different browser.";
+  }
+
+  // ---------- Wiring ----------
+  async function load() {
+    setStatus("Loading your sheet…");
+    $("refreshBtn").disabled = true;
+    try {
+      if (!CFG.SHEET_ID && !CFG.SHEET_CSV_URL) throw new Error("no sheet set in config.js");
+      const parsed = toRows(parseCSV(await fetchSheet()));
+      state.rows = parsed.rows;
+      meta = parsed;
+      const when = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      $("sub").textContent = `${state.rows.length} credits from your sheet · updated ${when}`;
+      setStatus(tmdbKey() ? "Checking where each title is streaming…" : "Add a free TMDB API key in Settings to see where each movie is streaming.");
+      render();
+      runLookups();
+    } catch (e) {
+      $("sub").textContent = "Couldn't load your sheet";
+      setStatus(`Couldn't load the sheet (${e.message}). Make sure it's shared as "Anyone with the link can view", or set SHEET_CSV_URL in config.js to a "Publish to web" CSV link.`, true);
+    } finally {
+      $("refreshBtn").disabled = false;
+    }
+  }
+
+  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
+    state.watched = b.dataset.w;
+    document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    render();
+  }));
+  $("kind").value = state.kind;
+  $("kind").addEventListener("change", (e) => { state.kind = e.target.value; store.set("ford:kind", state.kind); render(); });
+  $("service").addEventListener("change", (e) => { state.service = e.target.value; render(); });
+  $("streamOnly").addEventListener("change", (e) => { state.streamOnly = e.target.checked; render(); });
+  $("q").addEventListener("input", (e) => { state.q = e.target.value.trim(); render(); });
+  $("refreshBtn").addEventListener("click", load);
+  $("copyBtn").addEventListener("click", copyColumn);
+  $("settingsBtn").addEventListener("click", () => {
+    const p = $("settings"); p.hidden = !p.hidden;
+    $("keyInput").value = store.get("ford:tmdbKey") || "";
+    $("regionInput").value = store.get("ford:region") || "";
+  });
+  $("saveKey").addEventListener("click", () => {
+    const k = $("keyInput").value.trim();
+    const rg = $("regionInput").value.trim().toUpperCase();
+    k ? store.set("ford:tmdbKey", k) : store.del("ford:tmdbKey");
+    rg ? store.set("ford:region", rg) : store.del("ford:region");
+    $("settings").hidden = true;
+    setStatus(tmdbKey() ? "Checking where each title is streaming…" : "");
+    runLookups();
+  });
+  $("clearCache").addEventListener("click", () => {
+    store.keys().filter((k) => k.startsWith("ford:tmdb:")).forEach(store.del);
+    runLookups();
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
