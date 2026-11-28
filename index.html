@@ -68,17 +68,16 @@
   a.btn.primary:hover { filter: brightness(1.08); }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
-  .lists {
-    display: flex; gap: 6px; margin: -8px 0 20px; padding: 4px 0 6px;
-    overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+  .listpick { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; max-width: 100%; }
+  .listpick span { font-size: 13px; color: var(--muted); }
+  .listpick select {
+    font-weight: 600; font-size: 15px; padding: 8px 34px 8px 12px; min-width: 200px; max-width: 100%;
+    border-color: var(--accent); cursor: pointer; appearance: none; -webkit-appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, var(--accent) 50%), linear-gradient(135deg, var(--accent) 50%, transparent 50%);
+    background-position: calc(100% - 17px) 55%, calc(100% - 12px) 55%;
+    background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
   }
-  .lists button {
-    flex: 0 0 auto; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
-    padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line);
-    background: var(--surface); color: var(--muted); white-space: nowrap;
-  }
-  .lists button:hover { color: var(--text); border-color: var(--muted); }
-  .lists button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  header > div:first-child { min-width: 0; }
 
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
   .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); }
@@ -141,6 +140,10 @@
     <div>
       <h1><span id="listName">Harrison Ford</span> <em>Watchlist</em></h1>
       <p class="sub" id="sub">Loading your sheet…</p>
+      <label class="listpick" id="listsWrap" hidden>
+        <span>Actor</span>
+        <select id="lists" aria-label="Choose an actor or list"></select>
+      </label>
     </div>
     <div class="actions">
       <a class="btn primary" id="sheetLink" href="#" target="_blank" rel="noopener" hidden>Open Google Sheet ↗</a>
@@ -149,8 +152,6 @@
       <button class="btn" id="settingsBtn" type="button">Settings</button>
     </div>
   </header>
-
-  <nav class="lists" id="lists" aria-label="Lists" hidden></nav>
 
   <section class="panel" id="settings" hidden>
     <h2>Streaming lookup</h2>
@@ -558,11 +559,11 @@
     return state.lists.find((l) => l.name === want) || state.lists[0];
   }
   function renderLists() {
-    const nav = $("lists");
+    const sel = $("lists");
     const cur = currentList();
-    nav.hidden = state.lists.length < 2;
-    nav.innerHTML = state.lists.map((l, i) =>
-      `<button type="button" data-i="${i}" aria-pressed="${l === cur}">${esc(l.name || "List " + (i + 1))}</button>`).join("");
+    $("listsWrap").hidden = state.lists.length < 2;
+    sel.innerHTML = state.lists.map((l, i) =>
+      `<option value="${i}"${l === cur ? " selected" : ""}>${esc(l.name || "List " + (i + 1))}</option>`).join("");
   }
   function showListHeading(list) {
     const name = list.name || CFG.TITLE || "Harrison Ford";
@@ -629,10 +630,8 @@
   }
 
   // ---------- Wiring ----------
-  $("lists").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-i]");
-    if (!b) return;
-    const l = state.lists[+b.dataset.i];
+  $("lists").addEventListener("change", (e) => {
+    const l = state.lists[+e.target.value];
     if (l && l !== currentList()) selectList(l.name);
   });
   window.addEventListener("hashchange", () => {
