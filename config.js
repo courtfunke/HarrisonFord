@@ -15,7 +15,7 @@ window.DASHBOARD_CONFIG = {
   // at the bottom of the sheet, to switch between them, e.g.
   // TABS: ["Harrison Ford", "Tom Hanks", "Christmas Movies"],
   // Leave it empty to show just the first tab.
-  TABS: [],
+  TABS: ["Harrison Ford", "Peter Greene"],
 
   // Optional: show only this one tab (ignored when there are several lists).
   SHEET_NAME: "",
