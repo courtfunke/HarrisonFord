@@ -250,7 +250,16 @@
   }
 
   function toRows(table) {
-    const headerIdx = table.findIndex((r) => r.some((c) => /title/i.test(c)));
+    // Pick the header row: of the first few rows that have a Title heading, the
+    // one naming the most known columns (the later one on a tie, so a leftover
+    // old header above the real one is skipped).
+    const known = /^(year|watched|seen|title|streaming|type|season|episode|episode title|role|notes)$/i;
+    let headerIdx = -1, best = 0;
+    for (let r = 0; r < Math.min(table.length, 6); r++) {
+      if (!table[r].some((c) => /^\s*title\s*$/i.test(c))) continue;
+      const score = table[r].filter((c) => known.test(c.trim())).length;
+      if (score >= best) { best = score; headerIdx = r; }
+    }
     if (headerIdx < 0) throw new Error("couldn't find a Title column in the sheet");
     const h = table[headerIdx].map((c) => c.trim().toLowerCase());
     const find = (re, not) => h.findIndex((c) => re.test(c) && !(not && not.test(c)));
@@ -272,7 +281,7 @@
       const cells = table[r];
       const get = (k) => (col[k] >= 0 ? (cells[col[k]] || "").trim() : "");
       const title = get("title");
-      if (!title) continue;
+      if (!title || /^title$/i.test(title)) continue; // blank row or a repeated header
       rows.push({
         i: r + 1, // 1-based sheet row
         title,
