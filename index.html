@@ -99,6 +99,7 @@
   .year { font: 500 13px/1.9 "IBM Plex Mono", monospace; color: var(--muted); }
   .title { font-weight: 600; }
   .meta { color: var(--muted); font-size: 13px; }
+  .ep { font-size: 14px; color: var(--text); margin-top: 1px; }
   .pill { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
   .pill.seen { background: var(--ok-soft); color: var(--ok); }
   .pill.todo { background: var(--accent-soft); color: var(--accent); }
@@ -158,7 +159,7 @@
   </div>
 
   <div class="controls">
-    <input class="search" id="q" type="search" placeholder="Search titles or roles">
+    <input class="search" id="q" type="search" placeholder="Search titles, episodes or roles">
     <div class="seg" role="group" aria-label="Watched filter">
       <button type="button" data-w="all" aria-pressed="false">All</button>
       <button type="button" data-w="todo" aria-pressed="true">To watch</button>
@@ -254,7 +255,10 @@
     const h = table[headerIdx].map((c) => c.trim().toLowerCase());
     const find = (re, not) => h.findIndex((c) => re.test(c) && !(not && not.test(c)));
     const col = {
-      title: find(/title/),
+      title: find(/title/, /episode/),
+      season: find(/season/),
+      episode: find(/^(episode|ep\.?)\s*(#|no\.?|num(ber)?)?$/),
+      episodeTitle: find(/episode.*(title|name)/),
       year: find(/year/),
       type: find(/^(type|kind|format|medium)/),
       role: find(/role|character/),
@@ -275,6 +279,9 @@
         year: get("year").replace(/\.0$/, ""),
         type: get("type"),
         role: get("role"),
+        season: get("season").replace(/\.0$/, ""),
+        episode: get("episode").replace(/\.0$/, ""),
+        episodeTitle: get("episodeTitle"),
         watched: yes.test(get("watched")),
         sheetServices: get("streaming").split(/\s*[,;|\n]\s*/).filter(Boolean),
       });
@@ -301,9 +308,23 @@
     return res.json();
   }
 
-  async function lookup(row) {
+  // A show listed once per episode is looked up once, using the year it started.
+  const inflight = new Map();
+  function lookup(row) {
     const tv = isTV(row);
-    const ck = `ford:tmdb:v1:${region()}:${tv ? "tv" : "movie"}:${row.title}:${row.year}`;
+    const year = tv
+      ? String(Math.min(...state.rows.filter((r) => r.title === row.title && isTV(r)).map((r) => +r.year || 9999)))
+      : row.year;
+    const ck = `ford:tmdb:v1:${region()}:${tv ? "tv" : "movie"}:${row.title}:${year}`;
+    if (!inflight.has(ck)) {
+      const p = lookupUncached({ ...row, year }, tv, ck);
+      inflight.set(ck, p);
+      p.catch(() => inflight.delete(ck));
+    }
+    return inflight.get(ck);
+  }
+
+  async function lookupUncached(row, tv, ck) {
     const cached = store.get(ck);
     if (cached) {
       try { const c = JSON.parse(cached); if (Date.now() - c.t < TTL) return c.d; } catch {}
@@ -397,7 +418,7 @@
     const shown = base.filter((r) => {
       if (state.watched === "seen" && !r.watched) return false;
       if (state.watched === "todo" && r.watched) return false;
-      if (q && !(r.title.toLowerCase().includes(q) || r.role.toLowerCase().includes(q))) return false;
+      if (q && ![r.title, r.role, r.episodeTitle].some((t) => t.toLowerCase().includes(q))) return false;
       const sv = servicesFor(r).list;
       if (state.streamOnly && !sv.length) return false;
       if (state.service && !sv.some((s) => s.name === state.service)) return false;
@@ -419,9 +440,11 @@
       else if (!isLookupable(r)) where = "";
       else where = tmdbKey() ? "" : '<span class="none">No services listed</span>';
       const meta = [r.type, r.role].filter(Boolean).map(esc).join(" · ");
+      const epNum = [r.season && "Season " + r.season, r.episode && "Episode " + r.episode].filter(Boolean).join(", ");
+      const ep = [epNum, r.episodeTitle && `“${r.episodeTitle}”`].filter(Boolean).map(esc).join(": ");
       return `<div class="item">
         <div class="year">${esc(r.year)}</div>
-        <div><div class="title">${esc(r.title)}</div>${meta ? `<div class="meta">${meta}</div>` : ""}</div>
+        <div><div class="title">${esc(r.title)}</div>${ep ? `<div class="ep">${ep}</div>` : ""}${meta ? `<div class="meta">${meta}</div>` : ""}</div>
         <span class="pill ${r.watched ? "seen" : "todo"}">${r.watched ? "Watched" : "Not watched"}</span>
         ${where ? `<div class="where">${where}</div>` : ""}
       </div>`;
