@@ -64,7 +64,21 @@
   .btn:hover { border-color: var(--muted); }
   .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
   .btn:disabled { opacity: .5; cursor: default; }
+  a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+  a.btn.primary:hover { filter: brightness(1.08); }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .lists {
+    display: flex; gap: 6px; margin: -8px 0 20px; padding: 4px 0 6px;
+    overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+  }
+  .lists button {
+    flex: 0 0 auto; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+    padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--muted); white-space: nowrap;
+  }
+  .lists button:hover { color: var(--text); border-color: var(--muted); }
+  .lists button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
   .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); }
@@ -125,15 +139,18 @@
 <div class="wrap">
   <header>
     <div>
-      <h1>Harrison Ford <em>Watchlist</em></h1>
+      <h1><span id="listName">Harrison Ford</span> <em>Watchlist</em></h1>
       <p class="sub" id="sub">Loading your sheet…</p>
     </div>
     <div class="actions">
+      <a class="btn primary" id="sheetLink" href="#" target="_blank" rel="noopener" hidden>Open Google Sheet ↗</a>
       <button class="btn" id="refreshBtn" type="button">Refresh</button>
       <button class="btn" id="copyBtn" type="button" disabled title="Copies one line per sheet row, ready to paste into the Streaming column">Copy Streaming column</button>
       <button class="btn" id="settingsBtn" type="button">Settings</button>
     </div>
   </header>
+
+  <nav class="lists" id="lists" aria-label="Lists" hidden></nav>
 
   <section class="panel" id="settings" hidden>
     <h2>Streaming lookup</h2>
@@ -185,7 +202,7 @@
 
 <script>
 (() => {
-  const CFG = Object.assign({ SHEET_ID: "", SHEET_NAME: "", SHEET_CSV_URL: "", TMDB_KEY: "", REGION: "US" }, window.DASHBOARD_CONFIG || {});
+  const CFG = Object.assign({ SHEET_ID: "", SHEET_NAME: "", SHEET_CSV_URL: "", GOOGLE_API_KEY: "", TABS: [], TITLE: "", TMDB_KEY: "", REGION: "US" }, window.DASHBOARD_CONFIG || {});
   const $ = (id) => document.getElementById(id);
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -194,6 +211,8 @@
     keys() { try { return Object.keys(localStorage); } catch { return []; } },
   };
   const state = {
+    lists: [],             // [{name, gid?, csv?}], one per tab
+    current: null,         // name of the selected list
     rows: [],
     live: new Map(),       // row.i -> {status, providers:[{name,logo}], link}
     watched: "todo",
@@ -205,21 +224,37 @@
   const tmdbKey = () => store.get("ford:tmdbKey") || CFG.TMDB_KEY || "";
   const region = () => (store.get("ford:region") || CFG.REGION || "US").toUpperCase();
 
-  // ---------- Sheet loading ----------
-  function sheetUrls() {
-    if (CFG.SHEET_CSV_URL) return [CFG.SHEET_CSV_URL];
-    const id = encodeURIComponent(CFG.SHEET_ID);
-    const sheet = CFG.SHEET_NAME ? "&sheet=" + encodeURIComponent(CFG.SHEET_NAME) : "";
-    const gviz = `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=1${sheet}`;
-    const exp = `https://docs.google.com/spreadsheets/d/${id}/export?format=csv`;
-    // The export link keeps mixed text/number columns intact, so try it first
-    // unless a specific tab was named.
-    return CFG.SHEET_NAME ? [gviz, exp] : [exp, gviz];
+  // ---------- Lists: one per tab of the sheet ----------
+  const apiKey = () => CFG.GOOGLE_API_KEY || "";
+  const sheetId = () => encodeURIComponent(CFG.SHEET_ID);
+  let listsNote = "";
+
+  // Finds the sheet's tabs. With a Google API key every visible tab is found
+  // automatically, in the order they sit in the sheet; otherwise the TABS list
+  // in config.js is used, and failing that just the first tab.
+  async function discoverLists() {
+    listsNote = "";
+    if (CFG.SHEET_CSV_URL) return [{ name: CFG.SHEET_NAME || "", csv: CFG.SHEET_CSV_URL }];
+    if (apiKey()) {
+      try {
+        const u = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId()}?fields=sheets.properties(sheetId,title,hidden)&key=${encodeURIComponent(apiKey())}`;
+        const res = await fetch(u, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const j = await res.json();
+        const tabs = (j.sheets || []).map((s) => s.properties).filter((p) => !p.hidden);
+        if (tabs.length) return tabs.map((p) => ({ name: p.title, gid: p.sheetId }));
+      } catch (e) {
+        listsNote = `Couldn't list your sheet's tabs with the Google API key (${e.message}), so only some lists may show.`;
+      }
+    }
+    const names = (CFG.TABS || []).map((n) => String(n).trim()).filter(Boolean);
+    if (names.length) return names.map((name) => ({ name }));
+    return [{ name: CFG.SHEET_NAME || "" }];
   }
 
-  async function fetchSheet() {
+  async function fetchText(urls) {
     let lastErr;
-    for (const url of sheetUrls()) {
+    for (const url of urls) {
       try {
         const res = await fetch(url, { cache: "no-store" });
         if (!res.ok) throw new Error("HTTP " + res.status);
@@ -229,6 +264,25 @@
       } catch (e) { lastErr = e; }
     }
     throw lastErr || new Error("no sheet configured");
+  }
+
+  // Returns the tab's cells as rows of strings.
+  async function fetchTable(list) {
+    if (apiKey() && list.gid != null) {
+      try {
+        const range = encodeURIComponent("'" + list.name.replace(/'/g, "''") + "'");
+        const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId()}/values/${range}?key=${encodeURIComponent(apiKey())}`, { cache: "no-store" });
+        if (res.ok) return ((await res.json()).values || []).map((r) => r.map((c) => String(c)));
+      } catch {}
+    }
+    const base = `https://docs.google.com/spreadsheets/d/${sheetId()}`;
+    const gviz = `${base}/gviz/tq?tqx=out:csv&headers=1` + (list.name ? "&sheet=" + encodeURIComponent(list.name) : "");
+    let urls;
+    if (list.csv) urls = [list.csv];
+    else if (list.gid != null) urls = [`${base}/export?format=csv&gid=${list.gid}`, gviz];
+    else if (list.name) urls = [gviz];
+    else urls = [`${base}/export?format=csv`, gviz]; // first tab
+    return parseCSV(await fetchText(urls));
   }
 
   function parseCSV(text) {
@@ -494,20 +548,78 @@
       : "Your browser blocked copying. Try again, or use a different browser.";
   }
 
-  // ---------- Wiring ----------
+  // ---------- Switching lists ----------
+  const hashList = () => {
+    const m = location.hash.match(/(?:^#|&)list=([^&]*)/);
+    return m ? decodeURIComponent(m[1]) : null;
+  };
+  function currentList() {
+    const want = state.current;
+    return state.lists.find((l) => l.name === want) || state.lists[0];
+  }
+  function renderLists() {
+    const nav = $("lists");
+    const cur = currentList();
+    nav.hidden = state.lists.length < 2;
+    nav.innerHTML = state.lists.map((l, i) =>
+      `<button type="button" data-i="${i}" aria-pressed="${l === cur}">${esc(l.name || "List " + (i + 1))}</button>`).join("");
+  }
+  function showListHeading(list) {
+    const name = list.name || CFG.TITLE || "Harrison Ford";
+    $("listName").textContent = name;
+    document.title = name + " Watchlist";
+    if (CFG.SHEET_ID) {
+      const link = $("sheetLink");
+      link.href = `https://docs.google.com/spreadsheets/d/${sheetId()}/edit` + (list.gid != null ? `#gid=${list.gid}` : "");
+      link.hidden = false;
+    }
+  }
+
+  let loadRun = 0;
+  async function loadList() {
+    const run = ++loadRun;
+    const list = currentList();
+    renderLists();
+    showListHeading(list);
+    lookupRun++; // stop lookups for the list we're leaving
+    state.rows = []; state.live.clear(); state.service = "";
+    $("copyPanel").hidden = true;
+    $("sub").textContent = "Loading…";
+    render();
+    try {
+      const parsed = toRows(await fetchTable(list));
+      if (run !== loadRun) return;
+      state.rows = parsed.rows;
+      meta = parsed;
+      const when = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      $("sub").textContent = `${state.rows.length} titles from your sheet · updated ${when}`;
+      setStatus(listsNote || (tmdbKey() ? "Checking where each title is streaming…" : "Add a free TMDB API key in Settings to see where each movie is streaming."), !!listsNote);
+      render();
+      runLookups();
+    } catch (e) {
+      if (run !== loadRun) return;
+      $("sub").textContent = "Couldn't load this list";
+      const tab = list.name ? `the "${list.name}" tab` : "the sheet";
+      setStatus(`Couldn't load ${tab} (${e.message}). Make sure the sheet is shared as "Anyone with the link can view" and the tab has a Title column and a Watched column.`, true);
+    }
+  }
+
+  function selectList(name) {
+    state.current = name;
+    store.set("ford:list", name);
+    history.replaceState(null, "", name ? "#list=" + encodeURIComponent(name) : location.pathname + location.search);
+    loadList();
+  }
+
+  // Loads the list of tabs, then the one that's selected.
   async function load() {
     setStatus("Loading your sheet…");
     $("refreshBtn").disabled = true;
     try {
       if (!CFG.SHEET_ID && !CFG.SHEET_CSV_URL) throw new Error("no sheet set in config.js");
-      const parsed = toRows(parseCSV(await fetchSheet()));
-      state.rows = parsed.rows;
-      meta = parsed;
-      const when = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-      $("sub").textContent = `${state.rows.length} credits from your sheet · updated ${when}`;
-      setStatus(tmdbKey() ? "Checking where each title is streaming…" : "Add a free TMDB API key in Settings to see where each movie is streaming.");
-      render();
-      runLookups();
+      state.lists = await discoverLists();
+      if (state.current == null) state.current = hashList() ?? store.get("ford:list") ?? "";
+      await loadList();
     } catch (e) {
       $("sub").textContent = "Couldn't load your sheet";
       setStatus(`Couldn't load the sheet (${e.message}). Make sure it's shared as "Anyone with the link can view", or set SHEET_CSV_URL in config.js to a "Publish to web" CSV link.`, true);
@@ -515,6 +627,18 @@
       $("refreshBtn").disabled = false;
     }
   }
+
+  // ---------- Wiring ----------
+  $("lists").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-i]");
+    if (!b) return;
+    const l = state.lists[+b.dataset.i];
+    if (l && l !== currentList()) selectList(l.name);
+  });
+  window.addEventListener("hashchange", () => {
+    const n = hashList();
+    if (n != null && n !== state.current && state.lists.some((l) => l.name === n)) { state.current = n; loadList(); }
+  });
 
   document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
     state.watched = b.dataset.w;
